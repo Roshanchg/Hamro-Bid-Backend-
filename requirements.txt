@@ -1,0 +1,15 @@
+sqlalchemy
+pydantic-settings
+python-jose[cryptography]
+python-multipart
+alembic 
+httpx
+email-validator
+uvicorn[standard]
+fastapi
+python-dotenv
+aiofiles
+jwt
+sqlmodel
+jinja2
+pwdlib[argon2]
