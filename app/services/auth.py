@@ -25,4 +25,3 @@ def registerUser(session:Session,values: USERSCHEMA.CreateUser):
     )
     usersdb.insertUser(session=session,user=user)
     return user
-    print("New User Registered")

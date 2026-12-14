@@ -28,3 +28,4 @@ def get_session():
     engine=get_engine()
     with Session(engine) as session:
         yield session
+SessionDep=Annotated[Session, Depends(get_session)]
