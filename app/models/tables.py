@@ -65,10 +65,10 @@ class ItemImages(SQLModel,table=True):
     __tablename__="item_images" #pyright: ignore
     id:UUID=Field(primary_key=True,default_factory=uuid.uuid4)
     item_id:UUID=Field(foreign_key="items.id",index=True,ondelete="CASCADE")
-    url:str=Field(nullable=False,unique=True)
+    url:str=Field(nullable=False,)
     position:int=Field(nullable=False,)
     __table_args__=(UniqueConstraint("item_id","position"),
-                    CheckConstraint("position > 0 AND position < 5",name="ck_position_window"))
+                    CheckConstraint("position >= 0 AND position <=4",name="ck_position_window"))
 
 class WatchLists(SQLModel,table=True):
     __tablename__="watchlists" #pyright: ignore 
