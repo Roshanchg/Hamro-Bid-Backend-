@@ -1,10 +1,13 @@
+import shutil
+import uuid
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, UploadFile
+from fastapi.param_functions import Form
 
 from app.api.users import UserDep
-from app.models import item_images as imagedb
+from app.config import ITEMS_DIR
 from app.models import items as itemsdb
 from app.models.database import SessionDep
 from app.models.tables import ItemCategory, Items
@@ -33,17 +36,30 @@ def getMyActiveItems(
 
 
 @router.post("/")
-def addItem(session: SessionDep, item_model: ITEMSCHEMA.CreateItem, user: UserDep):
-    if item_model.end_time <= item_model.created_at:
-        raise HTTPException(406, "End time must be larger than start time")
+def addItem(
+    session: SessionDep,
+    userfiles: list[UploadFile],
+    user: UserDep,
+    item_model: ITEMSCHEMA.FormItem = Form(),
+):
+    serverfiles = []
+    for file in userfiles:
+        if file.content_type == "image/png":
+            ext = ".png"
+        elif file.content_type == "image/jpeg":
+            ext = ".jpg"
+        else:
+            raise HTTPException(406, "Only png and jpeg images are allowed")
+        filename = str(uuid.uuid4()) + ext
+        destination = ITEMS_DIR.joinpath(filename)
 
-    item = Items(**item_model.model_dump(), seller_id=user.id)
-    insertedItem = itemsdb.addItem(session=session, item=item)
-    images = item_model.images
-    print(images)
-    imagedb.addImages(session=session, images=images, item_id=insertedItem.id)
+        with destination.open("wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+        serverfiles.append(filename)
 
-    return {"success": True, "item": item}
+    itemd = Items(**item_model.model_dump(), seller_id=user.id)
+    _item = itemsdb.addItem(session=session, item=itemd, images=serverfiles)
+    print(_item)
 
 
 @router.get("/")
@@ -64,4 +80,12 @@ def removeItem(session: SessionDep, item_id: UUID, user: UserDep):
     success = itemsdb.removeItemWithCheck(
         session=session, item_id=item_id, user_id=user.id
     )
+    if not success:
+        raise HTTPException(401, "Not Authorized")
+    return {"success": success}
+
+
+@router.delete("/test")
+def removeItemTest(session: SessionDep, item_id: UUID, user: UserDep):
+    success = itemsdb.removeItem(session=session, item_id=item_id)
     return {"success": success}

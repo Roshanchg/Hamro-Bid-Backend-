@@ -1,5 +1,11 @@
+import io
+import os
+import shutil
+
+from fastapi import HTTPException
 from sqlmodel import Session, select
 
+from app.config import PROFILE_PIC_DIR
 from app.models.tables import *
 
 
@@ -29,3 +35,12 @@ def removeUser(session: Session, userId: UUID):
         return
     session.delete(user)
     session.commit()
+
+
+def setPfp(session: Session, path: str, user: Users):
+    oldpfp = PROFILE_PIC_DIR.joinpath(user.profile_img_path)
+    if os.path.isfile(oldpfp):
+        os.remove(oldpfp)
+    user.profile_img_path = path
+    session.commit()
+    session.refresh(user)

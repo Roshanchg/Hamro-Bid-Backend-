@@ -1,11 +1,24 @@
+import shutil
+import uuid
+from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+)
 
 import app.models.users as usersdb
 import app.schemas.users as USERSCHEMAS
 import app.services.session as ses
+from app.config import PROFILE_PIC_DIR
 from app.models.database import SessionDep
 from app.models.tables import Users
 from app.services import auth
@@ -88,7 +101,6 @@ def refreshAuth(
     session: SessionDep,
     response: Response,
     request: Request,
-    user: Annotated[Users, Depends(ses.get_user_from_ref_token)],
 ):
     ref_token = request.cookies.get("refresh_token")
     if not ref_token:
@@ -102,8 +114,26 @@ def refreshAuth(
     return {"success": True}
 
 
-@router.put("/pfp")
-def insertProfilePic(
+@router.post("/pfp")
+def uploadFile(
     session: SessionDep,
+    file: Annotated[UploadFile, File()],
+    user: Annotated[Users, Depends(ses.get_current_user)],
 ):
+
+    if file.content_type == "image/png":
+        ext = ".png"
+    elif file.content_type == "image/jpeg":
+        ext = ".jpg"
+    else:
+        raise HTTPException(406, "Only png and jpeg images are allowed")
+    filename = str(uuid.uuid4()) + ext
+    destination = PROFILE_PIC_DIR.joinpath(Path(filename))
+    with destination.open("wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+    usersdb.setPfp(session=session, path=filename, user=user)
+    return {"success": True}
+
+@router.put("resetPassword")
+def resetPassword():
     pass

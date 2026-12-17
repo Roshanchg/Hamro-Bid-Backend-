@@ -68,8 +68,11 @@ def getItemsOfCategory(
     return items
 
 
-def addItem(session: Session, item: Items):
+def addItem(session: Session, item: Items, images: list[str]):
     session.add(item)
+    for i, val in enumerate(images):
+        imageObj = ItemImages(item_id=item.id, url=val, position=i)
+        session.add(imageObj)
     session.commit()
     session.refresh(item)
     return item
