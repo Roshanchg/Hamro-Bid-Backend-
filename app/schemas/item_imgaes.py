@@ -1,6 +1,5 @@
-from pydantic import BaseModel,Field
-from uuid import UUID
+from pydantic import BaseModel
 
 
 class CreateImage(BaseModel):
-    url:str
+    url: str
