@@ -1,5 +1,6 @@
 from uuid import UUID
 
+from fastapi import HTTPException
 from sqlmodel import Session, asc, select
 
 from app.models.tables import *
@@ -93,3 +94,41 @@ def removeItemWithCheck(session: Session, item_id: UUID, user_id: UUID):
     session.delete(item)
     session.commit()
     return True
+
+
+def updateCurrentAmount(session: Session, item_id: UUID, user_id: UUID, amount: int):
+    item = getItemFromId(session=session, id=item_id)
+    if item == None:
+        raise HTTPException(406, "Invalid Item")
+    if item.seller_id == None:
+        raise HTTPException(406, "No Seller Found, bidding closed")
+    if item.seller_id == user_id:
+        raise HTTPException(406, "Seller Not Allowed To Bid")
+    if item.current_price != None and item.current_price >= amount:
+        raise HTTPException(406, "Bid amount is not higher than current top")
+
+    cp = (
+        item.current_price
+        if item.current_price != None
+        else item.starting_bid - item.increment_amount
+    )
+    
+    if amount < cp + item.increment_amount:
+        raise HTTPException(406, "Insufficient Increment")
+    if item.current_bidder == user_id:
+        raise HTTPException(
+            406, "You are the top bidder, you cannot bid until you are not top"
+        )
+
+    try:
+        newBid = Bid(user_id=user_id, item_id=item_id, amount=amount)
+        session.add(newBid)
+        item.current_price = amount
+        item.current_bidder = user_id
+        session.refresh(item)
+        session.commit()
+        return newBid
+    except Exception as e:
+        session.rollback()
+        print(e)
+        raise HTTPException(500, "Server Error, couldnt process this request")

@@ -37,7 +37,9 @@ class Items(SQLModel, table=True):
     __tablename__ = "items"  # pyright: ignore
 
     id: UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    seller_id: UUID = Field(foreign_key="users.id", ondelete="SET NULL", nullable=True)
+    seller_id: UUID | None = Field(
+        foreign_key="users.id", ondelete="SET NULL", nullable=True
+    )
     title: str = Field(nullable=False, min_length=5)
     description: str | None = Field(
         nullable=True,
@@ -49,6 +51,10 @@ class Items(SQLModel, table=True):
     starting_bid: int = Field(nullable=False)
     reserve_bid: int = Field(nullable=False)
     increment_amount: int = Field(nullable=False)
+    current_price: int | None = Field(nullable=True)
+    current_bidder: UUID | None = Field(
+        foreign_key="users.id", ondelete="SET NULL", nullable=True
+    )
     __table_args = (
         Index("ix_seller_endtime", "seller_id", "end_time"),
         Index("ix_category_endtime", "category", "end_time"),
@@ -62,13 +68,13 @@ class Items(SQLModel, table=True):
 class Bid(SQLModel, table=True):
     __tablename__ = "bids"  # pyright: ignore
     id: UUID = Field(primary_key=True, default_factory=uuid.uuid4)
-    item_id: UUID = Field(foreign_key="items.id", index=True, ondelete="CASCADE")
-    user_id: UUID = Field(foreign_key="users.id", index=True, ondelete="CASCADE")
+    item_id: UUID = Field(foreign_key="items.id", ondelete="CASCADE")
+    user_id: UUID = Field(foreign_key="users.id", ondelete="CASCADE")
     amount: int = Field(nullable=False)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     __table_args = (
         CheckConstraint("amount > 0", name="ck_bid_amount_positive"),
-        Index("ix_bids_item_created", "item_id", "created_at"),
+        Index("ix_bids_item_amount", "item_id", "amount"),
         Index("ix_bids_user_created", "user_id", "created_at"),
     )
 
