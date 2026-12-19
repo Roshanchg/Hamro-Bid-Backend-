@@ -34,7 +34,7 @@ async def getTopBid(session: AsyncSession, itemId: UUID):
     return bid
 
 
-def insertBidWOCommit(session: AsyncSession, bid: Bid):
+async def insertBidWOCommit(session: AsyncSession, bid: Bid):
     session.add(bid)
 
 

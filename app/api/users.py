@@ -85,7 +85,8 @@ async def deleteMe(session: SessionDep, user: UserDep, response: Response):
 
 @router.get("/whoami")
 async def me(session: SessionDep, user: UserDep):
-    return user
+    read_user = USERSCHEMAS.UserRead.model_validate(user)
+    return read_user
 
 
 @router.delete("/logout")
@@ -118,7 +119,7 @@ async def refreshAuth(
     return {"success": True}
 
 
-@router.post("/pfp")
+@router.patch("/pfp")
 async def uploadFile(
     session: SessionDep,
     file: Annotated[UploadFile, File()],

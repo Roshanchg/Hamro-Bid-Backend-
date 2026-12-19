@@ -9,8 +9,8 @@ from app.api import items, test, users
 #     yield
 
 
-app = FastAPI(title=config.PROJECT_NAME)
+mainapp = FastAPI(title=config.PROJECT_NAME)
 
-app.include_router(users.router, prefix="/api/v1/users")
-app.include_router(items.router, prefix="/api/v1/items")
-app.include_router(test.router, prefix="/api/v1/test")
+mainapp.include_router(users.router, prefix="/api/v1/users")
+mainapp.include_router(items.router, prefix="/api/v1/items")
+mainapp.include_router(test.router, prefix="/api/v1")

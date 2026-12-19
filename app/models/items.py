@@ -58,7 +58,10 @@ async def getActiveSellerItem(session: AsyncSession, seller_id: UUID):
 
 
 async def getItemsOfCategory(
-    session: AsyncSession, category: str | None, offset: int, limit: int = 10
+    session: AsyncSession,
+    category: str | None,
+    offset: int,
+    limit: int = 10,
 ):
     if category != None:
         items = (
@@ -84,8 +87,42 @@ async def getItemsOfCategory(
     return items
 
 
+async def getBiddableItemsOfCategory(
+    session: AsyncSession,
+    user: Users,
+    category: str | None,
+    offset: int,
+    limit: int = 10,
+):
+    if category != None:
+        items = (
+            await session.exec(
+                select(Items)
+                .where(Items.seller_id != user.id)
+                .where(Items.category == category)
+                .where(Items.end_time > datetime.now(timezone.utc))
+                .order_by(asc(Items.end_time))
+                .limit(limit)
+                .offset(offset)
+            )
+        ).all()
+    else:
+        items = (
+            await session.exec(
+                select(Items)
+                .where(Items.end_time > datetime.now(timezone.utc))
+                .where(Items.seller_id != user.id)
+                .order_by(asc(Items.end_time))
+                .limit(limit)
+                .offset(offset)
+            )
+        ).all()
+    return items
+
+
 async def addItem(session: AsyncSession, item: Items, images: list[str]):
     session.add(item)
+    await session.flush()
     for i, val in enumerate(images):
         imageObj = ItemImages(item_id=item.id, url=val, position=i)
         session.add(imageObj)

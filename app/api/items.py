@@ -1,5 +1,6 @@
 import shutil
 import uuid
+from datetime import datetime, timezone
 from typing import Annotated
 from uuid import UUID
 
@@ -26,6 +27,15 @@ async def getAllItems(
     return items
 
 
+@router.get("/my")
+async def getMyItems(
+    session: SessionDep,
+    user: UserDep,
+):
+    items = await itemsdb.getItemFromSellerId(session=session, seller_id=user.id)
+    return items
+
+
 @router.get("/myActive")
 async def getMyActiveItems(
     session: SessionDep,
@@ -42,6 +52,8 @@ async def addItem(
     user: UserDep,
     item_model: ITEMSCHEMA.FormItem = Form(),
 ):
+    if item_model.end_time <= datetime.now(timezone.utc):
+        raise HTTPException(406, "Invalid End Time")
     serverfiles = []
     for file in userfiles:
         if file.content_type == "image/png":
@@ -59,18 +71,19 @@ async def addItem(
 
     itemd = Items(**item_model.model_dump(), seller_id=user.id)
     _item = await itemsdb.addItem(session=session, item=itemd, images=serverfiles)
-    print(_item)
+    return {"success": True}
 
 
 @router.get("/")
 async def getItems(
     session: SessionDep,
+    user: UserDep,
     category: Annotated[ItemCategory | None, Query(examples=["phone"])] = None,
     limit: Annotated[int, Query(le=10)] = 10,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
-    items = await itemsdb.getItemsOfCategory(
-        session=session, category=category, offset=offset, limit=limit
+    items = await itemsdb.getBiddableItemsOfCategory(
+        session=session, user=user, category=category, offset=offset, limit=limit
     )
     return items
 

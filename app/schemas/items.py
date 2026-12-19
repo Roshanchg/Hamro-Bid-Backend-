@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi.exceptions import HTTPException
@@ -15,9 +15,9 @@ class FormItem(BaseModel):
     condition: ItemCondition
     category: ItemCategory
     end_time: datetime
-    starting_bid: int = Field(ge=1)
-    reserve_bid: int = Field(ge=1)
-    increment_amount: int = Field(ge=1)
+    starting_bid: int = Field(ge=1000)
+    reserve_bid: int = Field(ge=1000)
+    increment_amount: int = Field(ge=100)
 
 
 class CreateItem(FormItem):

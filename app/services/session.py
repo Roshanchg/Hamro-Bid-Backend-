@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import HTTPException, Request
+from fastapi.websockets import WebSocket
 from jose import JWTError, jwt
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -73,11 +74,8 @@ async def removeSessionFromRef(session: AsyncSession, refresh_token: str):
 async def get_current_user(request: Request, session: SessionDep):
     token = request.cookies.get("access_token")
     if not token:
-        user = await get_user_from_ref_token(request=request, session=session)
-        if not user:
-            raise HTTPException(401, "Not Authenticated")
-        else:
-            return user
+        raise HTTPException(401, "Access Token Expired")
+
     try:
         user_id = validate_token(token=token)
         if not user_id:
@@ -94,6 +92,23 @@ async def get_user_from_ref_token(request: Request, session: SessionDep):
     token = request.cookies.get("refresh_token")
     if not token:
         raise HTTPException(401, "Not Authenticated")
+    try:
+        user_id = validate_token(token=token)
+        if not user_id:
+            raise HTTPException(401, "User not found")
+        user = await usersdb.getUserFromId(session=session, userId=user_id)
+        if not user:
+            raise HTTPException(401, "User not found")
+        return user
+    except (JWTError, ValueError):
+        raise HTTPException(401, "Invalid Token")
+
+
+async def get_current_user_ws(ws: WebSocket, session: SessionDep):
+    token = ws.cookies.get("access_token")
+    if not token:
+        raise HTTPException(400, "Access Token Expired")
+
     try:
         user_id = validate_token(token=token)
         if not user_id:
