@@ -17,26 +17,26 @@ router = APIRouter()
 
 
 @router.get("/all")
-def getAllItems(
+async def getAllItems(
     session: SessionDep,
     limit: Annotated[int, Query(le=10)] = 10,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
-    items = itemsdb.getItems(session=session, limit=limit, offset=offset)
+    items = await itemsdb.getItems(session=session, limit=limit, offset=offset)
     return items
 
 
 @router.get("/myActive")
-def getMyActiveItems(
+async def getMyActiveItems(
     session: SessionDep,
     user: UserDep,
 ):
-    items = itemsdb.getActiveSellerItem(session=session, seller_id=user.id)
+    items = await itemsdb.getActiveSellerItem(session=session, seller_id=user.id)
     return items
 
 
 @router.post("/")
-def addItem(
+async def addItem(
     session: SessionDep,
     userfiles: list[UploadFile],
     user: UserDep,
@@ -58,26 +58,26 @@ def addItem(
         serverfiles.append(filename)
 
     itemd = Items(**item_model.model_dump(), seller_id=user.id)
-    _item = itemsdb.addItem(session=session, item=itemd, images=serverfiles)
+    _item = await itemsdb.addItem(session=session, item=itemd, images=serverfiles)
     print(_item)
 
 
 @router.get("/")
-def getItems(
+async def getItems(
     session: SessionDep,
     category: Annotated[ItemCategory | None, Query(examples=["phone"])] = None,
     limit: Annotated[int, Query(le=10)] = 10,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
-    items = itemsdb.getItemsOfCategory(
+    items = await itemsdb.getItemsOfCategory(
         session=session, category=category, offset=offset, limit=limit
     )
     return items
 
 
 @router.delete("/")
-def removeItem(session: SessionDep, item_id: UUID, user: UserDep):
-    success = itemsdb.removeItemWithCheck(
+async def removeItem(session: SessionDep, item_id: UUID, user: UserDep):
+    success = await itemsdb.removeItemWithCheck(
         session=session, item_id=item_id, user_id=user.id
     )
     if not success:
@@ -86,6 +86,6 @@ def removeItem(session: SessionDep, item_id: UUID, user: UserDep):
 
 
 @router.delete("/test")
-def removeItemTest(session: SessionDep, item_id: UUID, user: UserDep):
-    success = itemsdb.removeItem(session=session, item_id=item_id)
+async def removeItemTest(session: SessionDep, item_id: UUID, user: UserDep):
+    success = await itemsdb.removeItem(session=session, item_id=item_id)
     return {"success": success}

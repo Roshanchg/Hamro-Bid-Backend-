@@ -1,32 +1,33 @@
 from uuid import UUID
 
-from sqlmodel import Session, select
+from sqlmodel import select
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.models.tables import RefreshTokens
 
 
-def getRefreshTokenOfId(session: Session, id: UUID):
-    rt = session.get(ResourceWarning, id)
+async def getRefreshTokenOfId(session: AsyncSession, id: UUID):
+    rt = await session.get(ResourceWarning, id)
     return rt
 
 
-def getRefreshTokenOfToken(session: Session, tokenStr: str):
-    rt = session.exec(
-        select(RefreshTokens).where(RefreshTokens.token == tokenStr)
+async def getRefreshTokenOfToken(session: AsyncSession, tokenStr: str):
+    rt = (
+        await session.exec(select(RefreshTokens).where(RefreshTokens.token == tokenStr))
     ).first()
     return rt
 
 
-def addRefreshToken(session: Session, token: RefreshTokens):
-    oldtoken = getRefreshTokenOfToken(session=session, tokenStr=token.token)
+async def addRefreshToken(session: AsyncSession, token: RefreshTokens):
+    oldtoken = await getRefreshTokenOfToken(session=session, tokenStr=token.token)
     if oldtoken:
-        session.delete(oldtoken)
-        session.commit()
+        await session.delete(oldtoken)
+        await session.commit()
     session.add(token)
-    session.commit()
+    await session.commit()
 
 
-def removeRefreshToken(session: Session, tokenstr: str):
-    token = getRefreshTokenOfToken(session=session, tokenStr=tokenstr)
-    session.delete(token)
-    session.commit()
+async def removeRefreshToken(session: AsyncSession, tokenstr: str):
+    token = await getRefreshTokenOfToken(session=session, tokenStr=tokenstr)
+    await session.delete(token)
+    await session.commit()

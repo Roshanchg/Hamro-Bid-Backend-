@@ -28,29 +28,31 @@ UserDep = Annotated[Users, Depends(ses.get_current_user)]
 
 
 @router.get("/")
-def getUsers(
+async def getUsers(
     session: SessionDep,
     limit: Annotated[int, Query(le=10)] = 10,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
-    return usersdb.getUsers(session=session, limit=limit, offset=offset)
+    return await usersdb.getUsers(session=session, limit=limit, offset=offset)
 
 
 @router.post("/register")
-def register(session: SessionDep, user_model: USERSCHEMAS.CreateUser):
-    user = auth.registerUser(session=session, values=user_model)
+async def register(session: SessionDep, user_model: USERSCHEMAS.CreateUser):
+    user = await auth.registerUser(session=session, values=user_model)
     user_read = USERSCHEMAS.UserRead.model_validate(user)
     return {"success": True, "user": user_read}
 
 
 @router.post("/login")
-def login(session: SessionDep, response: Response, credentials: USERSCHEMAS.LoginUser):
-    user = auth.authenticate(
+async def login(
+    session: SessionDep, response: Response, credentials: USERSCHEMAS.LoginUser
+):
+    user = await auth.authenticate(
         session=session, email=credentials.email, password=credentials.password
     )
     if user == None:
         raise HTTPException(status_code=404, detail="User Does Not Exist")
-    tokenTuple = ses.create_new_session(session=session, userId=user.id)
+    tokenTuple = await ses.create_new_session(session=session, userId=user.id)
     if not tokenTuple:
         raise HTTPException(500, "Could not create user")
     accessToken, refreshToken = tokenTuple
@@ -65,39 +67,39 @@ def login(session: SessionDep, response: Response, credentials: USERSCHEMAS.Logi
 
 
 @router.delete("/deletetemp")
-def delete(session: SessionDep, id: UUID):
-    user = usersdb.getUserFromId(session=session, userId=id)
+async def delete(session: SessionDep, id: UUID):
+    user = await usersdb.getUserFromId(session=session, userId=id)
     if user == None:
         raise HTTPException(status_code=404, detail="Account Not Found")
-    usersdb.removeUser(session=session, userId=id)
+    await usersdb.removeUser(session=session, userId=id)
     return {"success": True, "message": "Account Removed"}
 
 
 @router.delete("/deleteMe")
-def deleteMe(session: SessionDep, user: UserDep, response: Response):
+async def deleteMe(session: SessionDep, user: UserDep, response: Response):
     response.delete_cookie("access_token")
     response.delete_cookie("refresh_token")
-    usersdb.removeUser(session=session, userId=user.id)
+    await usersdb.removeUser(session=session, userId=user.id)
     return {"success": True}
 
 
 @router.get("/whoami")
-def me(session: SessionDep, user: UserDep):
+async def me(session: SessionDep, user: UserDep):
     return user
 
 
 @router.delete("/logout")
-def logout(session: SessionDep, request: Request, response: Response):
+async def logout(session: SessionDep, request: Request, response: Response):
     refreshToken = request.cookies.get("refresh_token")
     response.delete_cookie("access_token")
     response.delete_cookie("refresh_token")
     if refreshToken:
-        ses.removeSessionFromRef(session=session, refresh_token=refreshToken)
+        await ses.removeSessionFromRef(session=session, refresh_token=refreshToken)
     return {"success": True}
 
 
 @router.post("/refresh")
-def refreshAuth(
+async def refreshAuth(
     session: SessionDep,
     response: Response,
     request: Request,
@@ -105,7 +107,9 @@ def refreshAuth(
     ref_token = request.cookies.get("refresh_token")
     if not ref_token:
         raise HTTPException(400, "No Refresh Token In Cookie")
-    newAccessToken = ses.refresh_access_token(session=session, refresh_token=ref_token)
+    newAccessToken = await ses.refresh_access_token(
+        session=session, refresh_token=ref_token
+    )
     if not newAccessToken:
         raise HTTPException(500, "Unable to Refresh the token")
     response.set_cookie(
@@ -115,7 +119,7 @@ def refreshAuth(
 
 
 @router.post("/pfp")
-def uploadFile(
+async def uploadFile(
     session: SessionDep,
     file: Annotated[UploadFile, File()],
     user: Annotated[Users, Depends(ses.get_current_user)],
@@ -131,9 +135,10 @@ def uploadFile(
     destination = PROFILE_PIC_DIR.joinpath(Path(filename))
     with destination.open("wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
-    usersdb.setPfp(session=session, path=filename, user=user)
+    await usersdb.setPfp(session=session, path=filename, user=user)
     return {"success": True}
 
+
 @router.put("resetPassword")
-def resetPassword():
+async def resetPassword():
     pass

@@ -2,7 +2,7 @@ sqlalchemy
 pydantic-settings
 python-jose[cryptography]
 python-multipart
-alembic 
+alembic
 httpx
 email-validator
 uvicorn[standard]
@@ -13,3 +13,5 @@ jwt
 sqlmodel
 jinja2
 pwdlib[argon2]
+sqlalchemy[asyncio]
+asyncpg

@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import HTTPException, Request
 from jose import JWTError, jwt
-from sqlmodel import Session
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 import app.models.refresh_tokens as refdb
 import app.models.users as usersdb
@@ -39,7 +39,7 @@ def create_refresh_token(user_id: UUID):
     )
 
 
-def create_new_session(session: Session, userId: UUID):
+async def create_new_session(session: AsyncSession, userId: UUID):
     accessTokenStr = create_access_token(user_id=userId)
     refreshTokenStr = create_refresh_token(user_id=userId)
     refTokenObj = RefreshTokens(
@@ -47,31 +47,33 @@ def create_new_session(session: Session, userId: UUID):
         user_id=userId,
         expires_at=datetime.now(timezone.utc) + timedelta(days=7),
     )
-    refdb.addRefreshToken(session=session, token=refTokenObj)
+    await refdb.addRefreshToken(session=session, token=refTokenObj)
     return (accessTokenStr, refreshTokenStr)
 
 
-def refresh_access_token(session: Session, refresh_token: str):
+async def refresh_access_token(session: AsyncSession, refresh_token: str):
     user_id = validate_token(refresh_token)
     if not user_id:
         return
-    refTokenObj = refdb.getRefreshTokenOfToken(session=session, tokenStr=refresh_token)
+    refTokenObj = await refdb.getRefreshTokenOfToken(
+        session=session, tokenStr=refresh_token
+    )
     if not refTokenObj:
         return
     if refTokenObj.expires_at <= datetime.now(timezone.utc):
-        refdb.removeRefreshToken(session=session, tokenstr=refTokenObj.token)
+        await refdb.removeRefreshToken(session=session, tokenstr=refTokenObj.token)
     newAccessToken = create_access_token(user_id=user_id)
     return newAccessToken
 
 
-def removeSessionFromRef(session: Session, refresh_token: str):
-    refdb.removeRefreshToken(session=session, tokenstr=refresh_token)
+async def removeSessionFromRef(session: AsyncSession, refresh_token: str):
+    await refdb.removeRefreshToken(session=session, tokenstr=refresh_token)
 
 
-def get_current_user(request: Request, session: SessionDep):
+async def get_current_user(request: Request, session: SessionDep):
     token = request.cookies.get("access_token")
     if not token:
-        user = get_user_from_ref_token(request=request, session=session)
+        user = await get_user_from_ref_token(request=request, session=session)
         if not user:
             raise HTTPException(401, "Not Authenticated")
         else:
@@ -80,7 +82,7 @@ def get_current_user(request: Request, session: SessionDep):
         user_id = validate_token(token=token)
         if not user_id:
             raise HTTPException(401, "User not found")
-        user = usersdb.getUserFromId(session=session, userId=user_id)
+        user = await usersdb.getUserFromId(session=session, userId=user_id)
         if not user:
             raise HTTPException(401, "User not found")
         return user
@@ -88,7 +90,7 @@ def get_current_user(request: Request, session: SessionDep):
         raise HTTPException(401, "Invalid Token")
 
 
-def get_user_from_ref_token(request: Request, session: SessionDep):
+async def get_user_from_ref_token(request: Request, session: SessionDep):
     token = request.cookies.get("refresh_token")
     if not token:
         raise HTTPException(401, "Not Authenticated")
@@ -96,7 +98,7 @@ def get_user_from_ref_token(request: Request, session: SessionDep):
         user_id = validate_token(token=token)
         if not user_id:
             raise HTTPException(401, "User not found")
-        user = usersdb.getUserFromId(session=session, userId=user_id)
+        user = await usersdb.getUserFromId(session=session, userId=user_id)
         if not user:
             raise HTTPException(401, "User not found")
         return user

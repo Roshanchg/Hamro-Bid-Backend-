@@ -84,7 +84,7 @@ async def get():
     return HTMLResponse(html)
 
 @router.post("/{item_id}/bid")
-def placeBid(
+async def placeBid(
     user:UserDep,
     session:SessionDep,
     item_id:int,

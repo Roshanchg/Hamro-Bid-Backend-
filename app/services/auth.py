@@ -1,5 +1,5 @@
 from fastapi import HTTPException
-from sqlmodel import Session
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 import app.models.users as usersdb
 import app.schemas.users as USERSCHEMA
@@ -7,8 +7,8 @@ import app.utils.cryptography as cr
 from app.models.tables import *
 
 
-def authenticate(session: Session, email: str, password: str):
-    user = usersdb.getUserFromEmail(session=session, email=email)
+async def authenticate(session: AsyncSession, email: str, password: str):
+    user = await usersdb.getUserFromEmail(session=session, email=email)
     if user == None:
         raise HTTPException(status_code=404, detail="User Not Found")
     auth = cr.matchHash(hash=user.password_hash, password=password)
@@ -17,8 +17,8 @@ def authenticate(session: Session, email: str, password: str):
     return
 
 
-def registerUser(session: Session, values: USERSCHEMA.CreateUser):
-    user = usersdb.getUserFromEmail(session=session, email=values.email)
+async def registerUser(session: AsyncSession, values: USERSCHEMA.CreateUser):
+    user = await usersdb.getUserFromEmail(session=session, email=values.email)
     if user != None:
         raise HTTPException(status_code=403, detail="This email is already registered")
 
@@ -26,5 +26,5 @@ def registerUser(session: Session, values: USERSCHEMA.CreateUser):
         **values.model_dump(exclude={"password"}),
         password_hash=cr.getHash(values.password),
     )
-    usersdb.insertUser(session=session, user=user)
+    await usersdb.insertUser(session=session, user=user)
     return user

@@ -9,7 +9,7 @@ from app.api import items, test, users
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    db.init_db()
+    await db.init_db()
     yield
 
 
