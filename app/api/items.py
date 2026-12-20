@@ -1,3 +1,4 @@
+import os
 import shutil
 import uuid
 from datetime import datetime, timezone
@@ -6,6 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, UploadFile
 from fastapi.param_functions import Form
+from fastapi.responses import FileResponse
 
 from app.api.users import UserDep
 from app.config import ITEMS_DIR
@@ -13,9 +15,9 @@ from app.models import items as itemsdb
 from app.models.database import SessionDep
 from app.models.tables import ItemCategory, Items
 from app.schemas import items as ITEMSCHEMA
+from app.services.sanitizer import sanitizeFilePath
 
 router = APIRouter()
-
 
 
 @router.get("/my")
@@ -23,7 +25,14 @@ async def getMyItems(
     session: SessionDep,
     user: UserDep,
 ):
-    items = await itemsdb.getItemFromSellerId(session=session, seller_id=user.id)
+    rows = await itemsdb.getItemFromSellerId(session=session, seller_id=user.id)
+    items = [
+        {
+            "item": item,
+            "images": images,
+        }
+        for item, images in rows
+    ]
     return items
 
 
@@ -32,7 +41,14 @@ async def getMyActiveItems(
     session: SessionDep,
     user: UserDep,
 ):
-    items = await itemsdb.getActiveSellerItem(session=session, seller_id=user.id)
+    rows = await itemsdb.getActiveSellerItem(session=session, seller_id=user.id)
+    items = [
+        {
+            "item": item,
+            "images": images,
+        }
+        for item, images in rows
+    ]
     return items
 
 
@@ -73,9 +89,17 @@ async def getItems(
     limit: Annotated[int, Query(le=10)] = 10,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
-    items = await itemsdb.getBiddableItemsOfCategory(
+    rows = await itemsdb.getBiddableItemsOfCategory(
         session=session, user=user, category=category, offset=offset, limit=limit
     )
+    items = [
+        {
+            "items": item.model_dump(exclude={"reserve_bid", "current_bidder"}),
+            "seller_name": seller_name,
+            "images": images,
+        }
+        for item, seller_name, images in rows
+    ]
     return items
 
 
@@ -88,3 +112,15 @@ async def removeItem(session: SessionDep, item_id: UUID, user: UserDep):
         raise HTTPException(401, "Not Authorized")
     return {"success": success}
 
+
+@router.get("/image/{url}")
+async def getPfp(
+    user: UserDep,
+    filename: str,
+):
+    filename = sanitizeFilePath(filename)
+    url = ITEMS_DIR.joinpath(filename)
+    if not os.path.isfile(url):
+        raise HTTPException(404)
+    mediaType = "image/png" if filename.split(".")[1] == "png" else "image/jpg"
+    return FileResponse(url, media_type=mediaType)

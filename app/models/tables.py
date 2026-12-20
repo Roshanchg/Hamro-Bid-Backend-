@@ -76,6 +76,7 @@ class Bid(SQLModel, table=True):
         CheckConstraint("amount > 0", name="ck_bid_amount_positive"),
         Index("ix_bids_item_amount", "item_id", "amount"),
         Index("ix_bids_user_created", "user_id", "created_at"),
+        UniqueConstraint("item_id", "amount"),
     )
 
 

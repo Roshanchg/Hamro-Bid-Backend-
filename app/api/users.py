@@ -14,6 +14,7 @@ from fastapi import (
     Response,
     UploadFile,
 )
+from fastapi.responses import FileResponse
 
 import app.models.users as usersdb
 import app.schemas.users as USERSCHEMAS
@@ -122,6 +123,26 @@ async def uploadFile(
     return {"success": True}
 
 
-@router.put("resetPassword")
+@router.patch("resetPassword")
 async def resetPassword():
     pass
+
+
+@router.get("/pfp")
+async def getPfp(
+    user: UserDep, session: SessionDep, user_id: Annotated[UUID | None,Query()] = None
+):
+    if user_id == None:
+        path = PROFILE_PIC_DIR.joinpath(user.profile_img_path)
+    else:
+        tuser = await usersdb.getUserFromId(session=session, userId=user_id)
+        if not tuser:
+            raise HTTPException(404, "Not Found")
+        else:
+            path = PROFILE_PIC_DIR.joinpath(tuser.profile_img_path)
+    if not path.is_file():
+        raise HTTPException(404, "Not Found")
+    mediaType = (
+        "image/png" if user.profile_img_path.split(".")[1] == "png" else "image/jpg"
+    )
+    return FileResponse(path, media_type=mediaType)

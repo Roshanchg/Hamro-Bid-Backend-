@@ -1,16 +1,30 @@
 from uuid import UUID
 
 from fastapi.exceptions import HTTPException
-from sqlmodel import select
+from sqlalchemy.sql.functions import coalesce
+from sqlmodel import desc, func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.models.tables import Items, WatchLists
+from app.models.tables import ItemImages, Items, Users, WatchLists
 
 
 async def getMyWatchlists(session: AsyncSession, user_id: UUID):
-    watchlists = (
-        await session.exec(select(WatchLists).where(WatchLists.user_id == user_id))
-    ).all()
+
+    stmt = (
+        select(
+            WatchLists,
+            Items,
+            func.coalesce(func.array_agg(ItemImages.url), []).label("images"),
+            func.coalesce(Users.full_name, "Deleted User").label("seller_name"),
+        )
+        .join(Items, Items.id == WatchLists.item_id)  # type: ignore
+        .join(ItemImages, ItemImages.item_id == Items.id)  # type: ignore
+        .join(Users, Users.id == Items.seller_id, isouter=True)  # type: ignore
+        .where(WatchLists.user_id == user_id)
+        .group_by(WatchLists.id, Items.id, Users.id)  # type: ignore
+        .order_by(desc(WatchLists.created_at))
+    )
+    watchlists = (await session.exec(stmt)).all()
     return watchlists
 
 

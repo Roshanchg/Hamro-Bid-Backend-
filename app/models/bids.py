@@ -1,9 +1,9 @@
 from uuid import UUID
 
-from sqlmodel import desc, func, select
+from sqlmodel import asc, desc, distinct, func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.models.tables import Bid, Items
+from app.models.tables import Bid, ItemImages, Items
 from app.schemas.items import ItemPublic
 
 
@@ -36,29 +36,31 @@ async def getUserBids(session: AsyncSession, userId: UUID):
 
 
 async def getUsersBiddedItems(session: AsyncSession, userId: UUID):
-    subq = (
-        select(
-            Bid.item_id.label("item_id"),  # type: ignore
-            Bid.amount.label("my_top_bid"),  # type: ignore
-            func.row_number()
-            .over(partition_by=Bid.item_id, order_by=desc(Bid.amount))  # type: ignore
-            .label("rn"),
-        )
-        .where(Bid.user_id == userId)
-        .subquery()
-    )
+
     stmt = (
-        select(Items, subq.c.my_top_bid)
-        .join(subq, Items.id == subq.c.item_id)  # type: ignore
-        .where(subq.c.rn == 1)
-    )  # type: ignore
+        select(
+            Items,
+            func.coalesce(
+                func.array_agg(distinct(ItemImages.url)),
+                [],
+            ).label("images"),
+            func.max(Bid.amount).label("my_top_bid"),
+        )
+        .join(Bid, Bid.item_id == Items.id)  # type: ignore
+        .outerjoin(ItemImages, ItemImages.item_id == Items.id)  # type: ignore
+        .where(Bid.user_id == userId)
+        .group_by(Items.id)  # type: ignore
+        .order_by(asc(Items.end_time))
+    )
+
     rows = (await session.exec(stmt)).all()
     items = [
         {
             "item": item.model_dump(exclude={"current_bidder", "reserve_bid"}),
+            "images": images,
             "my_top_bid": top,
         }
-        for item, top in rows
+        for item, images, top in rows
     ]
 
     return items

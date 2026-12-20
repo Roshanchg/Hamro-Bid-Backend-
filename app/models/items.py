@@ -1,7 +1,9 @@
+from os import name
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlmodel import asc, select
+from sqlalchemy.sql.functions import coalesce
+from sqlmodel import asc, desc, func, outerjoin, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.models.tables import *
@@ -35,25 +37,39 @@ async def getItemFromId(session: AsyncSession, id: UUID):
 
 
 async def getItemFromSellerId(session: AsyncSession, seller_id: UUID):
-    items = (
-        await session.exec(
-            select(Items)
-            .where(Items.seller_id == seller_id)
-            .order_by(asc(Items.end_time))
+    stmt = (
+        select(
+            Items,
+            func.coalesce(
+                func.array_agg(ItemImages.url).filter(ItemImages.id.is_not(None)),  # type: ignore
+                [],
+            ).label("images"),
         )
-    ).all()
-    return items
+        .outerjoin(ItemImages, ItemImages.item_id == Items.id)  # type: ignore
+        .where(Items.seller_id == seller_id)
+        .group_by(Items.id)  # type: ignore
+        .order_by(asc(Items.end_time))
+    )
+    rows = (await session.exec(stmt)).all()
+    return rows
 
 
 async def getActiveSellerItem(session: AsyncSession, seller_id: UUID):
-    items = (
-        await session.exec(
-            select(Items)
-            .where(Items.seller_id == seller_id)
-            .where(Items.end_time > datetime.now(timezone.utc))
-            .order_by(asc(Items.end_time))
+    stmt = (
+        select(
+            Items,
+            func.coalesce(
+                func.array_agg(ItemImages.url).filter(ItemImages.id.is_not(None)),  # type: ignore
+                [],
+            ).label("images"),
         )
-    ).all()
+        .outerjoin(ItemImages, ItemImages.item_id == Items.id)  # type: ignore
+        .where(Items.seller_id == seller_id)
+        .where(Items.end_time > datetime.now(timezone.utc))
+        .group_by(Items.id)  # type: ignore
+        .order_by(asc(Items.end_time))
+    )
+    items = (await session.exec(stmt)).all()
     return items
 
 
@@ -94,29 +110,27 @@ async def getBiddableItemsOfCategory(
     offset: int,
     limit: int = 10,
 ):
+    stmt = (
+        select(
+            Items,
+            func.coalesce(Users.full_name, "Deleted User").label("seller_name"),
+            func.coalesce(
+                func.array_agg(ItemImages.url).filter(ItemImages.id.is_not(None)),  # type: ignore
+                [],
+            ).label("images"),
+        )
+        .join(Users, Users.id == Items.seller_id, isouter=True)  # type: ignore
+        .outerjoin(ItemImages, ItemImages.item_id == Items.id)  # type: ignore
+        .where(Items.seller_id != user.id)
+        .where(Items.end_time > datetime.now(timezone.utc))
+        .group_by(Items.id, Users.full_name)  # type: ignore
+        .order_by(asc(Items.end_time))
+    )
+
     if category != None:
-        items = (
-            await session.exec(
-                select(Items)
-                .where(Items.seller_id != user.id)
-                .where(Items.category == category)
-                .where(Items.end_time > datetime.now(timezone.utc))
-                .order_by(asc(Items.end_time))
-                .limit(limit)
-                .offset(offset)
-            )
-        ).all()
-    else:
-        items = (
-            await session.exec(
-                select(Items)
-                .where(Items.end_time > datetime.now(timezone.utc))
-                .where(Items.seller_id != user.id)
-                .order_by(asc(Items.end_time))
-                .limit(limit)
-                .offset(offset)
-            )
-        ).all()
+        stmt = stmt.where(Items.category == category)
+
+    items = (await session.exec(stmt)).all()
     return items
 
 
@@ -129,14 +143,6 @@ async def addItem(session: AsyncSession, item: Items, images: list[str]):
     await session.commit()
     await session.refresh(item)
     return item
-
-
-async def removeItem(session: AsyncSession, item_id: UUID):
-    item = await getItemFromId(session=session, id=item_id)
-    if item == None:
-        return
-    await session.delete(item)
-    await session.commit()
 
 
 async def removeItemWithCheck(session: AsyncSession, item_id: UUID, user_id: UUID):
