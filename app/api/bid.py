@@ -5,6 +5,7 @@ from fastapi import Depends
 from fastapi.responses import HTMLResponse
 from fastapi.routing import APIRouter
 from fastapi.websockets import WebSocket, WebSocketDisconnect
+from fastapi_mail import NameEmail
 
 import app.models.bids as biddb
 import app.models.items as itemdb
@@ -12,6 +13,8 @@ import app.services.session as ses
 from app.api.users import UserDep
 from app.models.database import SessionDep
 from app.models.tables import Users
+from app.schemas.email import EmailSchema
+from app.services.mailing import send_mail
 
 router = APIRouter()
 
@@ -55,6 +58,9 @@ async def websocket_endpoint(
 
 @router.get("/test")
 async def get():
+
+    email = EmailSchema(email=[NameEmail(name="", email="chgroshan6@gmail.com")])
+    await send_mail(email)
     return {"test": "yo"}
 
 
@@ -63,3 +69,10 @@ async def placeBid(user: UserDep, session: SessionDep, item_id: UUID, amount: in
     await itemdb.updateCurrentAmount(
         session=session, item_id=item_id, user_id=user.id, amount=amount
     )
+    return {"success": True}
+
+
+@router.get("/mybids")
+async def getUserItemBids(user: UserDep, session: SessionDep):
+    bids = await biddb.getUsersBiddedItems(session=session, userId=user.id)
+    return bids

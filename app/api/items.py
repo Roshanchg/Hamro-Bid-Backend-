@@ -17,15 +17,6 @@ from app.schemas import items as ITEMSCHEMA
 router = APIRouter()
 
 
-@router.get("/all")
-async def getAllItems(
-    session: SessionDep,
-    limit: Annotated[int, Query(le=10)] = 10,
-    offset: Annotated[int, Query(ge=0)] = 0,
-):
-    items = await itemsdb.getItems(session=session, limit=limit, offset=offset)
-    return items
-
 
 @router.get("/my")
 async def getMyItems(
@@ -97,8 +88,3 @@ async def removeItem(session: SessionDep, item_id: UUID, user: UserDep):
         raise HTTPException(401, "Not Authorized")
     return {"success": success}
 
-
-@router.delete("/test")
-async def removeItemTest(session: SessionDep, item_id: UUID, user: UserDep):
-    success = await itemsdb.removeItem(session=session, item_id=item_id)
-    return {"success": success}

@@ -27,15 +27,6 @@ router = APIRouter()
 UserDep = Annotated[Users, Depends(ses.get_current_user)]
 
 
-@router.get("/")
-async def getUsers(
-    session: SessionDep,
-    limit: Annotated[int, Query(le=10)] = 10,
-    offset: Annotated[int, Query(ge=0)] = 0,
-):
-    return await usersdb.getUsers(session=session, limit=limit, offset=offset)
-
-
 @router.post("/register")
 async def register(session: SessionDep, user_model: USERSCHEMAS.CreateUser):
     user = await auth.registerUser(session=session, values=user_model)
@@ -64,15 +55,6 @@ async def login(
     )
     user_read = USERSCHEMAS.UserRead.model_validate(user)
     return {"success": True, "user": user_read}
-
-
-@router.delete("/deletetemp")
-async def delete(session: SessionDep, id: UUID):
-    user = await usersdb.getUserFromId(session=session, userId=id)
-    if user == None:
-        raise HTTPException(status_code=404, detail="Account Not Found")
-    await usersdb.removeUser(session=session, userId=id)
-    return {"success": True, "message": "Account Removed"}
 
 
 @router.delete("/deleteMe")

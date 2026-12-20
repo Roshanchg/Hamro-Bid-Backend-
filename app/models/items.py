@@ -160,6 +160,8 @@ async def updateCurrentAmount(
         raise HTTPException(406, "No Seller Found, bidding closed")
     if item.seller_id == user_id:
         raise HTTPException(406, "Seller Not Allowed To Bid")
+    if item.end_time <= datetime.now(timezone.utc):
+        raise HTTPException(406, "Bid Closed for this item")
     if item.current_price != None and item.current_price >= amount:
         raise HTTPException(406, "Bid amount is not higher than current top")
 

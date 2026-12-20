@@ -98,9 +98,13 @@ class ItemImages(SQLModel, table=True):
 class WatchLists(SQLModel, table=True):
     __tablename__ = "watchlists"  # pyright: ignore
     id: UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    user_id: UUID = Field(foreign_key="users.id", index=True, ondelete="CASCADE")
+    user_id: UUID = Field(foreign_key="users.id", ondelete="CASCADE")
     item_id: UUID = Field(foreign_key="items.id", ondelete="CASCADE")
-    __table_args__ = (UniqueConstraint("user_id", "item_id"),)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    __table_args__ = (
+        UniqueConstraint("user_id", "item_id"),
+        Index("idx_user_created_at", "user_id", "created_at"),
+    )
 
 
 class RefreshTokens(SQLModel, table=True):
