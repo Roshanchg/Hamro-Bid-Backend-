@@ -128,21 +128,19 @@ async def resetPassword():
     pass
 
 
-@router.get("/pfp")
+@router.get("/pfp/{user_id}")
 async def getPfp(
-    user: UserDep, session: SessionDep, user_id: Annotated[UUID | None,Query()] = None
+    session: SessionDep,
+    user_id: UUID,
 ):
-    if user_id == None:
-        path = PROFILE_PIC_DIR.joinpath(user.profile_img_path)
+    tuser = await usersdb.getUserFromId(session=session, userId=user_id)
+    if not tuser:
+        raise HTTPException(404, "Not Found")
     else:
-        tuser = await usersdb.getUserFromId(session=session, userId=user_id)
-        if not tuser:
-            raise HTTPException(404, "Not Found")
-        else:
-            path = PROFILE_PIC_DIR.joinpath(tuser.profile_img_path)
+        path = PROFILE_PIC_DIR.joinpath(tuser.profile_img_path)
     if not path.is_file():
         raise HTTPException(404, "Not Found")
     mediaType = (
-        "image/png" if user.profile_img_path.split(".")[1] == "png" else "image/jpg"
+        "image/png" if tuser.profile_img_path.split(".")[1] == "png" else "image/jpg"
     )
     return FileResponse(path, media_type=mediaType)

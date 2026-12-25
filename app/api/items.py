@@ -94,7 +94,7 @@ async def getItems(
     )
     items = [
         {
-            "items": item.model_dump(exclude={"reserve_bid", "current_bidder"}),
+            "item": item.model_dump(exclude={"reserve_bid", "current_bidder"}),
             "seller_name": seller_name,
             "images": images,
         }

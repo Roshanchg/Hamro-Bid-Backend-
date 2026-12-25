@@ -19,7 +19,7 @@ async def getMyWatchlists(session: SessionDep, user: UserDep):
         {
             "watchlist": wl,
             "item": item.model_dump(exclude={"reserve_bid", "current_bidder"}),
-            "imgs": imgs,
+            "images": imgs,
             "seller_name": seller,
         }
         for wl, item, imgs, seller in rows

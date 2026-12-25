@@ -10,7 +10,7 @@ from app.models.tables import *
 async def authenticate(session: AsyncSession, email: str, password: str):
     user = await usersdb.getUserFromEmail(session=session, email=email)
     if user == None:
-        raise HTTPException(status_code=404, detail="User Not Found")
+        raise HTTPException(status_code=404, detail="User Does Not Exist")
     auth = cr.matchHash(hash=user.password_hash, password=password)
     if auth:
         return user
