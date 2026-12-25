@@ -113,9 +113,8 @@ async def removeItem(session: SessionDep, item_id: UUID, user: UserDep):
     return {"success": success}
 
 
-@router.get("/image/{url}")
+@router.get("/image/{filename}")
 async def getPfp(
-    user: UserDep,
     filename: str,
 ):
     filename = sanitizeFilePath(filename)
@@ -124,3 +123,34 @@ async def getPfp(
         raise HTTPException(404)
     mediaType = "image/png" if filename.split(".")[1] == "png" else "image/jpg"
     return FileResponse(url, media_type=mediaType)
+
+
+@router.get("/wins")
+async def getWonItems(session: SessionDep, user: UserDep):
+    items = await itemsdb.getUserWins(session=session, userId=user.id)
+
+    resp = [
+        {
+            "item": item.model_dump(exclude={"reserve_bid", "current_bidder"}),  # type: ignore
+            "seller_name": seller_name,
+            "images": images,
+        }
+        for item, seller_name, images in items
+    ]
+    return resp
+
+
+@router.get("/loss")
+async def getLossItems(session: SessionDep, user: UserDep):
+    items = await itemsdb.getUserLosses(session=session, userId=user.id)
+
+    resp = [
+        {
+            "item": item.model_dump(exclude={"reserve_bid", "current_bidder"}),  # type: ignore
+            "seller_name": seller_name,
+            "images": images,
+            "my_top_bid": my_top,
+        }
+        for item, seller_name, images, my_top in items
+    ]
+    return resp

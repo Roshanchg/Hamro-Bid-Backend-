@@ -196,3 +196,73 @@ async def updateCurrentAmount(
         await session.rollback()
         print(e)
         raise HTTPException(500, "Server Error, couldnt process this request")
+
+
+async def getUsersListingCount(session: AsyncSession, userId: UUID):
+    stmt = select(func.count(Items.id)).where(  # type: ignore
+        Items.seller_id == userId, Items.end_time > datetime.now(timezone.utc)
+    )
+    resp = (await session.exec(stmt)).first()
+    return resp
+
+
+async def getUsersWinCount(session: AsyncSession, userId: UUID):
+    stmt = select(func.count(Items.id)).where(  # type: ignore
+        Items.current_bidder == userId,
+        Items.end_time <= datetime.now(timezone.utc),
+        Items.reserve_bid <= Items.current_price,  # type: ignore
+    )
+    resp = (await session.exec(stmt)).first()
+    return resp
+
+
+async def getUserWins(session: AsyncSession, userId: UUID):
+    stmt = (
+        select(
+            Items,
+            func.coalesce(Users.full_name, "Deleted User").label("seller_name"),
+            func.coalesce(
+                func.array_agg(ItemImages.url).filter(ItemImages.id.is_not(None)),  # type: ignore
+                [],
+            ).label("images"),
+        )
+        .join(Users, Users.id == Items.seller_id, isouter=True)  # type: ignore
+        .outerjoin(ItemImages, ItemImages.item_id == Items.id)  # type: ignore
+        .where(Items.seller_id != userId)
+        .where(
+            Items.current_bidder == userId,
+            Items.end_time <= datetime.now(timezone.utc),
+            Items.reserve_bid <= Items.current_price,  # type: ignore
+        )
+        .group_by(Items.id, Users.full_name)  # type: ignore
+        .order_by(asc(Items.end_time))
+    )
+    resp = (await session.exec(stmt)).all()
+    return resp
+
+
+async def getUserLosses(session: AsyncSession, userId: UUID):
+    stmt = (
+        select(
+            Items,
+            func.coalesce(Users.full_name, "Deleted User").label("seller_name"),
+            func.coalesce(
+                func.array_agg(ItemImages.url).filter(ItemImages.id.is_not(None)),  # type: ignore
+                [],
+            ).label("images"),
+            func.max(Bid.amount).label("my_top_bid"),
+        )
+        .join(Users, Users.id == Items.seller_id, isouter=True)  # type: ignore
+        .join(Bid, Bid.item_id == Items.id)  # type: ignore
+        .outerjoin(ItemImages, ItemImages.item_id == Items.id)  # type: ignore
+        .where(
+            Bid.user_id == userId,
+            Items.end_time <= datetime.now(timezone.utc),
+            Items.reserve_bid <= Items.current_price,  # type: ignore
+            Items.current_bidder != userId,
+        )
+        .group_by(Items.id, Users.full_name)  # type: ignore
+        .order_by(desc(Items.end_time))
+    )
+    resp = (await session.exec(stmt)).all()
+    return resp

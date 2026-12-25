@@ -76,3 +76,9 @@ async def placeBid(user: UserDep, session: SessionDep, item_id: UUID, amount: in
 async def getUserItemBids(user: UserDep, session: SessionDep):
     bids = await biddb.getUsersBiddedItems(session=session, userId=user.id)
     return bids
+
+
+@router.get("/myActivebids")
+async def getUserActiveItemBids(user: UserDep, session: SessionDep):
+    bids = await biddb.getUsersActiveBiddedItems(session=session, userId=user.id)
+    return bids

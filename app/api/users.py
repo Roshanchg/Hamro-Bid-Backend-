@@ -16,7 +16,10 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse
 
+import app.models.bids as bidsdb
+import app.models.items as itemsdb
 import app.models.users as usersdb
+import app.models.watchlists as watchdb
 import app.schemas.users as USERSCHEMAS
 import app.services.session as ses
 from app.config import PROFILE_PIC_DIR
@@ -126,6 +129,16 @@ async def uploadFile(
 @router.patch("resetPassword")
 async def resetPassword():
     pass
+
+
+@router.get("/stats")
+async def getUserCardInfo(session: SessionDep, user: UserDep):
+    bids = await bidsdb.getUserBidItemCount(session=session, userId=user.id)
+    watchlists = await watchdb.getUsersWatchlistCount(session=session, userId=user.id)
+    listings = await itemsdb.getUsersListingCount(session=session, userId=user.id)
+    wins = await itemsdb.getUsersWinCount(session=session, userId=user.id)
+
+    return {"active_bids": bids, "watchlists": watchlists, "active_listings": listings, "wins": wins}
 
 
 @router.get("/pfp/{user_id}")

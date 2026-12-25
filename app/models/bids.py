@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from uuid import UUID
 
 from sqlmodel import asc, desc, distinct, func, select
@@ -64,6 +65,51 @@ async def getUsersBiddedItems(session: AsyncSession, userId: UUID):
     ]
 
     return items
+
+
+async def getUsersActiveBiddedItems(session: AsyncSession, userId: UUID):
+
+    stmt = (
+        select(
+            Items,
+            func.coalesce(
+                func.array_agg(distinct(ItemImages.url)),
+                [],
+            ).label("images"),
+            func.max(Bid.amount).label("my_top_bid"),
+        )
+        .join(Bid, Bid.item_id == Items.id)  # type: ignore
+        .outerjoin(ItemImages, ItemImages.item_id == Items.id)  # type: ignore
+        .where(
+            Bid.user_id == userId,
+            Items.end_time >= datetime.now(timezone.utc),
+            Items.current_price >= Items.reserve_bid,  # type: ignore
+        )  # type: ignore
+        .group_by(Items.id)  # type: ignore
+        .order_by(asc(Items.end_time))
+    )
+
+    rows = (await session.exec(stmt)).all()
+    items = [
+        {
+            "item": item.model_dump(exclude={"current_bidder", "reserve_bid"}),
+            "images": images,
+            "my_top_bid": top,
+        }
+        for item, images, top in rows
+    ]
+
+    return items
+
+
+async def getUserBidItemCount(session: AsyncSession, userId: UUID):
+    stmt = (
+        select(func.count(func.distinct(Bid.item_id)))
+        .join(Items, Bid.item_id == Items.id)  # type: ignore
+        .where(Bid.user_id == userId, Items.end_time > datetime.now(timezone.utc))
+    )
+    bidsCount = (await session.exec(stmt)).first()
+    return bidsCount
 
 
 async def getTopBid(session: AsyncSession, itemId: UUID):

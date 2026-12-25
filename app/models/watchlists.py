@@ -51,3 +51,9 @@ async def removeWatchlistWithCheck(session: AsyncSession, user_id: UUID, item_id
         await session.commit()
     else:
         raise HTTPException(401, "Not Authorized")
+
+
+async def getUsersWatchlistCount(session: AsyncSession, userId: UUID):
+    stmt = select(func.count(WatchLists.id)).where(WatchLists.user_id == userId) #type: ignore
+    resp = (await session.exec(stmt)).first()
+    return resp
