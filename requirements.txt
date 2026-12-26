@@ -16,3 +16,4 @@ pwdlib[argon2]
 sqlalchemy[asyncio]
 asyncpg
 fastapi-mail
+redis[hiredis]
