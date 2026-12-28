@@ -27,6 +27,15 @@ async def getTopBidsOfItem(session: AsyncSession, itemId: UUID):
     return bids
 
 
+async def getBidCountOfItem(session: AsyncSession, itemId: UUID):
+    count = (
+        await session.exec(
+            select(func.count(Bid.id)).where(Bid.item_id == itemId)  # type: ignore
+        )
+    ).first()
+    return count 
+
+
 async def getUserBids(session: AsyncSession, userId: UUID):
     bids = (
         await session.exec(

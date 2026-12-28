@@ -1,44 +1,23 @@
-from logging import log
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import (
     APIRouter,
     Depends,
-    Query,
     WebSocket,
     WebSocketDisconnect,
-    WebSocketException,
 )
+from sqlmodel.ext.asyncio.session import AsyncSession
 from starlette.websockets import WebSocketDisconnected
 
-from app.api.users import UserDep
-from app.models.database import SessionDep
+import app.models.bids as biddb
+import app.models.ws as wsdb
+from app.models.database import get_engine
+from app.models.tables import Items
+from app.services.ConnManager import manager
 from app.services.session import validate_token
 
 router = APIRouter()
-
-
-class ConnectionManager:
-    def __init__(self):
-        self.active_connections: list[WebSocket] = []
-
-    async def connect(self, websocket: WebSocket):
-        await websocket.accept()
-        self.active_connections.append(websocket)
-
-    def disconnect(self, websocket: WebSocket):
-        self.active_connections.remove(websocket)
-
-    async def send_personal_message(self, message: str, websocket: WebSocket):
-        await websocket.send_text(message)
-
-    async def broadcast(self, message: str):
-        for connection in self.active_connections:
-            await connection.send_text(message)
-
-
-manager = ConnectionManager()
 
 
 async def get_ws_user(websocket: WebSocket) -> UUID | None:
@@ -50,7 +29,6 @@ async def get_ws_user(websocket: WebSocket) -> UUID | None:
 @router.websocket("/ws")
 async def ws_endpoint(
     websocket: WebSocket,
-    session: SessionDep,
     user_id: Annotated[UUID | None, Depends(get_ws_user)],
 ):
     if user_id is None:
@@ -60,11 +38,54 @@ async def ws_endpoint(
     await manager.connect(websocket)
     try:
         while True:
-            await manager.send_personal_message(f"HELLO", websocket)
-            data = await websocket.receive_text()
-            print(data)
-            await manager.send_personal_message(f"You wrote: {data}", websocket)
-            await manager.broadcast(f"Client {user_id} sent: {data}")
+            msg = await websocket.receive_json()
+            kind = msg.get("type")
+            if kind == "subscribe":
+                item_id = msg.get("item_id")
+                if not item_id:
+                    continue
+                async with AsyncSession(get_engine()) as session:
+                    item = await session.get(Items, UUID(item_id))
+                    rows = await wsdb.getWSItems(session=session, item_id=item_id)
+                    items = [
+                        {
+                            "bid": str(bid),
+                            "amount": amount,
+                            "created_at": str(created_at),
+                            "uid": str(uid),
+                            "full_name": full_name,
+                            "current_price": current_price,
+                        }
+                        for bid, amount, created_at, uid, full_name, current_price in rows
+                    ]
+                if item is None:
+                    await websocket.close(4404)
+                    return
+                manager.subscribe(websocket, item_id)
+                await manager.send_subscribed(websocket, item_id)
+                await websocket.send_json({"type": "data", "item": items})
+                count = 0
+                async with AsyncSession(get_engine()) as session:
+                    count = await biddb.getBidCountOfItem(
+                        session=session, itemId=item_id
+                    )
+                await websocket.send_json(
+                    {
+                        "type": "watchers",
+                        "watchers": manager.watchers(item_id),
+                        "bidders": count,
+                    }
+                )
+            elif kind == "ping":
+                await websocket.send_json({"type": "pong"})
+            elif kind == "unsubscribe":
+                item_id = msg.get("item_id")
+                if not item_id:
+                    continue
+                manager.unsubscribe(websocket, item_id)
+                await manager.send_unsubscribed(websocket, item_id)
+                print(f"Unsubscribed: {user_id}")
+
     except (WebSocketDisconnect, WebSocketDisconnected):
         pass
     finally:
