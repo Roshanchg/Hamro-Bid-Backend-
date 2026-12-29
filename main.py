@@ -5,8 +5,17 @@ from fastapi import FastAPI
 from app import config
 from app.api import bid, items, users, watchlists
 from app.api.ws import router as ws_router
+from app.services.ConnManager import manager
 
-mainapp = FastAPI(title=config.PROJECT_NAME)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await manager.start()
+    yield
+    await manager.stop()
+
+
+mainapp = FastAPI(title=config.PROJECT_NAME, lifespan=lifespan)
 
 mainapp.include_router(users.router, prefix="/api/v1/users")
 mainapp.include_router(items.router, prefix="/api/v1/items")

@@ -52,7 +52,7 @@ async def placeBid(user: UserDep, session: SessionDep, item_id: UUID, amount: in
     )
     item = await session.get(Items, item_id)
     if not item:
-        raise HTTPException(406,"Item Doesnot Exist")
+        raise HTTPException(406, "Item Doesnot Exist")
     rows = await wsdb.getWSItems(session=session, item_id=str(item_id))
     items = [
         {
@@ -66,14 +66,14 @@ async def placeBid(user: UserDep, session: SessionDep, item_id: UUID, amount: in
         for bid, amount, created_at, uid, full_name, current_price in rows
     ]
 
-    await manager.fanout({"type": "data", "item": items}, item_id=str(item_id))
+    await manager.publish({"type": "data", "item": items}, item_id=str(item_id))
     count = 0
-    async with AsyncSession(get_engine()) as session:
-        count = await biddb.getBidCountOfItem(session=session, itemId=item_id)
-    await manager.fanout(
+    async with AsyncSession(get_engine()) as s:
+        count = await biddb.getBidCountOfItem(session=s, itemId=item_id)
+    await manager.publish(
         {
             "type": "watchers",
-            "watchers": manager.watchers(str(item_id)),
+            "watchers": await manager.watchers(str(item_id)),
             "bidders": count,
         },
         str(item_id),

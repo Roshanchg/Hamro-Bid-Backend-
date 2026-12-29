@@ -36,6 +36,25 @@ async def getItemFromId(session: AsyncSession, id: UUID):
     return item
 
 
+async def getPrettyItemFromId(session: AsyncSession, id: UUID):
+    stmt = (
+        select(
+            Items,
+            func.coalesce(Users.full_name, "Deleted User").label("seller_name"),
+            func.coalesce(
+                func.array_agg(ItemImages.url).filter(ItemImages.id.is_not(None)),  # type: ignore
+                [],
+            ).label("images"),
+        )
+        .join(Users, Users.id == Items.seller_id, isouter=True)  # type: ignore
+        .outerjoin(ItemImages, ItemImages.item_id == Items.id)  # type: ignore
+        .where(Items.id == id)
+        .group_by(Items.id, Users.full_name)  # type: ignore
+    )
+    row = (await session.exec(stmt)).first()
+    return row
+
+
 async def getItemFromSellerId(session: AsyncSession, seller_id: UUID):
     stmt = (
         select(

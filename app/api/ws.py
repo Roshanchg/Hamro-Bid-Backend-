@@ -61,7 +61,7 @@ async def ws_endpoint(
                 if item is None:
                     await websocket.close(4404)
                     return
-                manager.subscribe(websocket, item_id)
+                await manager.subscribe(websocket, item_id)
                 await manager.send_subscribed(websocket, item_id)
                 await websocket.send_json({"type": "data", "item": items})
                 count = 0
@@ -69,24 +69,40 @@ async def ws_endpoint(
                     count = await biddb.getBidCountOfItem(
                         session=session, itemId=item_id
                     )
-                await websocket.send_json(
+                await manager.publish(
                     {
                         "type": "watchers",
-                        "watchers": manager.watchers(item_id),
+                        "watchers": await manager.watchers(item_id),
                         "bidders": count,
-                    }
+                    },
+                    item_id,
                 )
+                print(f"SUBSCRIBED: {user_id}")
             elif kind == "ping":
+                await manager.heartbeat(websocket)
                 await websocket.send_json({"type": "pong"})
             elif kind == "unsubscribe":
                 item_id = msg.get("item_id")
                 if not item_id:
                     continue
-                manager.unsubscribe(websocket, item_id)
+                count = 0
+                async with AsyncSession(get_engine()) as session:
+                    count = await biddb.getBidCountOfItem(
+                        session=session, itemId=item_id
+                    )
+                await manager.unsubscribe(websocket, item_id)
                 await manager.send_unsubscribed(websocket, item_id)
-                print(f"Unsubscribed: {user_id}")
+                await manager.publish(
+                    {
+                        "type": "watchers",
+                        "watchers": await manager.watchers(item_id),
+                        "bidders": count,
+                    },
+                    item_id,
+                )
+                print(f"UNSUBSCRIBED: {user_id}")
 
     except (WebSocketDisconnect, WebSocketDisconnected):
         pass
     finally:
-        manager.disconnect(websocket)
+        await manager.disconnect(websocket)

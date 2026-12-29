@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import uuid
@@ -101,6 +102,17 @@ async def getItems(
         for item, seller_name, images in rows
     ]
     return items
+
+
+@router.get("/details")
+async def getItemOfId(
+    session: SessionDep, user: UserDep, item_id: Annotated[UUID, Query()]
+):
+    item = await itemsdb.getPrettyItemFromId(session=session, id=item_id)
+    if item is None:
+        raise HTTPException(404, "Item not found")
+    resp = {"item": item[0], "seller_name": item[1], "images": item[2]}
+    return resp
 
 
 @router.delete("/")
