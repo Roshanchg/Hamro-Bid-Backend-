@@ -114,3 +114,18 @@ class RefreshTokens(SQLModel, table=True):
     token: str = Field(unique=True, index=True)
     user_id: UUID = Field(foreign_key="users.id", index=True, ondelete="CASCADE")
     expires_at: datetime
+
+
+class OTP(SQLModel, table=True):
+    __tablename__ = "otps"  # type: ignore
+    id: UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    user_id: UUID = Field(foreign_key="users.id", ondelete="CASCADE")
+    otp_hash: str = Field(index=True)
+    attempts: int = Field(default=0)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    expires_at: datetime
+    success: bool = Field(default=False)
+    __table_args__ = (
+        Index("idx_otpuser_created_at", "user_id", "created_at"),
+        Index("idx_expires_at", "expires_at"),
+    )

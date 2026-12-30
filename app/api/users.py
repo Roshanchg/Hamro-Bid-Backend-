@@ -1,6 +1,7 @@
 import shutil
 import uuid
 from pathlib import Path
+from re import match
 from typing import Annotated
 from uuid import UUID
 
@@ -15,17 +16,22 @@ from fastapi import (
     UploadFile,
 )
 from fastapi.responses import FileResponse
+from fastapi_mail import NameEmail
 
 import app.models.bids as bidsdb
 import app.models.items as itemsdb
+import app.models.otp as otpdb
 import app.models.users as usersdb
 import app.models.watchlists as watchdb
 import app.schemas.users as USERSCHEMAS
 import app.services.session as ses
-from app.config import PROFILE_PIC_DIR
+from app.config import MAX_OTP_ATTEMPTS, PROFILE_PIC_DIR
 from app.models.database import SessionDep
 from app.models.tables import Users
+from app.schemas.email import EmailSchema
 from app.services import auth
+from app.services.mailing import send_mail
+from app.utils.cryptography import generate_otp, getHash, matchHash
 
 router = APIRouter()
 UserDep = Annotated[Users, Depends(ses.get_current_user)]
@@ -126,9 +132,49 @@ async def uploadFile(
     return {"success": True}
 
 
-@router.patch("resetPassword")
-async def resetPassword():
-    pass
+@router.post("/requestOtp")
+async def requestOTP(session: SessionDep, body: USERSCHEMAS.OTPRequest):
+    user = await usersdb.getUserFromEmail(session, body.email)
+    if not user:
+        raise HTTPException(404, "Invalid User")
+    email = EmailSchema(email=[NameEmail(name="", email=user.email)])
+    newOtp = generate_otp()
+    try:
+        count = await otpdb.getUserOtpCountLastHour(session=session, user_id=user.id)
+        if count >= 5:
+            raise HTTPException(429, "Only allowed 5 attempts per hour")
+        await send_mail(email, newOtp)
+        await otpdb.storeOtp(session=session, user_id=user.id, otp=getHash(newOtp))
+        return {"success": True}
+    except HTTPException:
+        raise
+    except Exception as e:
+        print("E: ", e)
+        raise HTTPException(406, "Invalid Fields")
+
+
+@router.patch("/resetPassword")
+async def resetPassword(session: SessionDep, body: USERSCHEMAS.ResetPasswordRequest):
+    user = await usersdb.getUserFromEmail(session, body.email)
+    if user is None:
+        raise HTTPException(404, "Invalid Email")
+    otp = await otpdb.getTopOtp(session=session, user_id=user.id)
+    print(otp)
+    if otp is None:
+        raise HTTPException(404, "OTP Doesnot Exist")
+    if otp.attempts >= MAX_OTP_ATTEMPTS:
+        raise HTTPException(429, "Limit Exceeded")
+    if not matchHash(otp.otp_hash, body.otp):
+        await otpdb.incrementAttempt(session=session, user_id=user.id)
+        raise HTTPException(406, "Invalid OTP")
+    if user is None:
+        raise HTTPException(404, "User Doesnot Exist")
+    otp.success = True
+    await session.commit()
+    await usersdb.updatePassword(
+        session=session, user=user, new_pass=getHash(body.new_password)
+    )
+    return {"success": True}
 
 
 @router.get("/stats")
@@ -138,7 +184,12 @@ async def getUserCardInfo(session: SessionDep, user: UserDep):
     listings = await itemsdb.getUsersListingCount(session=session, userId=user.id)
     wins = await itemsdb.getUsersWinCount(session=session, userId=user.id)
 
-    return {"active_bids": bids, "watchlists": watchlists, "active_listings": listings, "wins": wins}
+    return {
+        "active_bids": bids,
+        "watchlists": watchlists,
+        "active_listings": listings,
+        "wins": wins,
+    }
 
 
 @router.get("/pfp/{user_id}")

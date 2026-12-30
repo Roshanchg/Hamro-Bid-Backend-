@@ -18,7 +18,11 @@ async def getItems(session: AsyncSession, limit: int = 10, offset: int = 0):
     return items
 
 
-async def getBiddableItems(session: AsyncSession, limit: int = 10, offset: int = 0):
+async def getBiddableItems(
+    session: AsyncSession,
+    limit: int = 10,
+    offset: int = 0,
+):
     items = (
         await session.exec(
             select(Items)
@@ -95,6 +99,7 @@ async def getActiveSellerItem(session: AsyncSession, seller_id: UUID):
 async def getItemsOfCategory(
     session: AsyncSession,
     category: str | None,
+    q: str,
     offset: int,
     limit: int = 10,
 ):
@@ -125,8 +130,9 @@ async def getItemsOfCategory(
 async def getBiddableItemsOfCategory(
     session: AsyncSession,
     user: Users,
-    category: str | None,
+    category: ItemCategory | None,
     offset: int,
+    q: str | None,
     limit: int = 10,
 ):
     stmt = (
@@ -147,8 +153,13 @@ async def getBiddableItemsOfCategory(
     )
 
     if category != None:
+        print("HAS CAT")
         stmt = stmt.where(Items.category == category)
-
+    if q:
+        term = q.strip()
+        if term:
+            print(term)
+            stmt = stmt.where(Items.title.icontains(term, autoescape=True)) #type: ignore
     items = (await session.exec(stmt)).all()
     return items
 

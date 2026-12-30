@@ -28,3 +28,13 @@ class UserPublic(BaseModel):
     id: UUID
     full_name: str
     profile_img_path: str
+
+
+class ResetPasswordRequest(BaseModel):
+    email: EmailStr
+    otp: str
+    new_password: str
+
+
+class OTPRequest(BaseModel):
+    email: EmailStr

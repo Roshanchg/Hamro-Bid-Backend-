@@ -1,3 +1,5 @@
+import secrets
+
 from pwdlib import PasswordHash
 
 _pwd_config = None
@@ -19,3 +21,7 @@ def getHash(plain: str):
 def matchHash(hash: str, password: str):
     pwdConfig = getPwdConfig()
     return pwdConfig.verify(password, hash=hash)
+
+
+def generate_otp() -> str:
+    return f"{secrets.randbelow(1_000_000):06d}"

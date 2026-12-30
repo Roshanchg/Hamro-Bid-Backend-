@@ -1,4 +1,3 @@
-import json
 import os
 import shutil
 import uuid
@@ -87,11 +86,12 @@ async def getItems(
     session: SessionDep,
     user: UserDep,
     category: Annotated[ItemCategory | None, Query(examples=["phone"])] = None,
+    q: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(le=10)] = 10,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
     rows = await itemsdb.getBiddableItemsOfCategory(
-        session=session, user=user, category=category, offset=offset, limit=limit
+        session=session, user=user, category=category, offset=offset, limit=limit, q=q
     )
     items = [
         {

@@ -39,8 +39,7 @@ async def get(session: SessionDep, item_id: UUID):
         for bid, amount, created_at, uid, full_name, current_price in rows
     ]
     return items
-    # email = EmailSchema(email=[NameEmail(name="", email="chgroshan6@gmail.com")])
-    # await send_mail(email)
+    
 
     return {"test": "yo"}
 

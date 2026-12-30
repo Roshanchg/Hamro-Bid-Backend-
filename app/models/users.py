@@ -42,3 +42,8 @@ async def setPfp(session: AsyncSession, path: str, user: Users):
     user.profile_img_path = path
     await session.commit()
     await session.refresh(user)
+
+
+async def updatePassword(session: AsyncSession, user: Users, new_pass: str):
+    user.password_hash = new_pass
+    await session.commit()
