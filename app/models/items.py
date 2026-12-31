@@ -159,7 +159,7 @@ async def getBiddableItemsOfCategory(
         term = q.strip()
         if term:
             print(term)
-            stmt = stmt.where(Items.title.icontains(term, autoescape=True)) #type: ignore
+            stmt = stmt.where(Items.title.icontains(term, autoescape=True))  # type: ignore
     items = (await session.exec(stmt)).all()
     return items
 

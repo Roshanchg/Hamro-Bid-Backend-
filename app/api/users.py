@@ -17,6 +17,9 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse
 from fastapi_mail import NameEmail
+from google.auth.transport import requests
+from google.oauth2 import id_token
+from pydantic import BaseModel
 
 import app.models.bids as bidsdb
 import app.models.items as itemsdb
@@ -53,6 +56,8 @@ async def login(
     )
     if user == None:
         raise HTTPException(status_code=404, detail="User Does Not Exist")
+    if user.auth_provider != "local":
+        raise HTTPException(409, detail="User is registered via Oauth")
     tokenTuple = await ses.create_new_session(session=session, userId=user.id)
     if not tokenTuple:
         raise HTTPException(500, "Could not create user")
@@ -208,3 +213,63 @@ async def getPfp(
         "image/png" if tuser.profile_img_path.split(".")[1] == "png" else "image/jpg"
     )
     return FileResponse(path, media_type=mediaType)
+
+
+GOOGLE_CLIENT_ID = (
+    "1077248184183-qcmn54cfd8isboheutlprnf21h4ovjdm.apps.googleusercontent.com"
+)
+
+
+class GoogleAuthRequest(BaseModel):
+    id_token: str
+
+
+@router.post("/auth/google")
+async def google_auth(body: GoogleAuthRequest, session: SessionDep, response: Response):
+    try:
+        id_info = id_token.verify_oauth2_token(
+            body.id_token,
+            requests.Request(),
+            GOOGLE_CLIENT_ID,
+        )
+    except ValueError:
+        raise HTTPException(401, "Invalid Google Token")
+    google_sub = id_info["sub"]
+    email = id_info["email"]
+    full_name = id_info.get("name", email.split("@")[0])
+    existingUser = await usersdb.getUserFromEmail(session=session, email=email)
+    newUser = None
+    if existingUser and existingUser.auth_provider == "local":
+        raise HTTPException(409, "User is not registered via OAuth")
+    elif existingUser and existingUser.auth_provider == "google":
+        existingUser.provider_id = google_sub
+        existingUser.full_name = full_name
+        await session.commit()
+        await session.refresh(existingUser)
+        newUser = existingUser
+
+    elif existingUser is None:
+        newUser = Users(
+            email=email,
+            full_name=full_name,
+            provider_id=google_sub,
+            auth_provider="google",
+            password_hash=None,
+        )
+        await usersdb.insertUser(session=session, user=newUser)
+    print(newUser)
+    if not newUser:
+        raise HTTPException(500, "Could not create user")
+
+    tokenTuple = await ses.create_new_session(session=session, userId=newUser.id)
+    if not tokenTuple:
+        raise HTTPException(500, "Could not create token")
+    accessToken, refreshToken = tokenTuple
+    response.set_cookie(
+        "access_token", accessToken, httponly=True, secure=True, max_age=900
+    )
+    response.set_cookie(
+        "refresh_token", refreshToken, httponly=True, secure=True, max_age=604800
+    )
+    user_read = USERSCHEMAS.UserRead.model_validate(newUser)
+    return {"success": True, "user": user_read}

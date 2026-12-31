@@ -11,6 +11,8 @@ async def authenticate(session: AsyncSession, email: str, password: str):
     user = await usersdb.getUserFromEmail(session=session, email=email)
     if user == None:
         raise HTTPException(status_code=404, detail="User Does Not Exist")
+    if user.auth_provider != "local" or user.password_hash is None:
+        raise HTTPException(409, detail="User registered via Oauth")
     auth = cr.matchHash(hash=user.password_hash, password=password)
     if auth:
         return user

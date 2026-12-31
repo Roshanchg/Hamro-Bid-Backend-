@@ -46,7 +46,7 @@ async def get(session: SessionDep, item_id: UUID):
 
 @router.post("/{item_id}/bid")
 async def placeBid(user: UserDep, session: SessionDep, item_id: UUID, amount: int):
-    bid = await itemdb.updateCurrentAmount(
+    await itemdb.updateCurrentAmount(
         session=session, item_id=item_id, user_id=user.id, amount=amount
     )
     item = await session.get(Items, item_id)

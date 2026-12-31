@@ -17,3 +17,5 @@ sqlalchemy[asyncio]
 asyncpg
 fastapi-mail
 redis[hiredis]
+google-auth
+requests

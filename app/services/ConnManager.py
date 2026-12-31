@@ -87,6 +87,7 @@ class ConnectionManager:
     async def subscribe(self, websocket: WebSocket, item_id: str):
         self.connections[item_id].add(websocket)
         self.ws_items[websocket].add(item_id)
+        print("SUBSCRIBING : ", item_id)
         await redis.zadd(f"presence:{item_id}", {self._ws_ids[websocket]: time.time()})
         await redis.expire(f"presence:{item_id}", PRESENCE_TTL * 2)
 
