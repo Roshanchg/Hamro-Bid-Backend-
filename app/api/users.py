@@ -28,7 +28,7 @@ import app.models.users as usersdb
 import app.models.watchlists as watchdb
 import app.schemas.users as USERSCHEMAS
 import app.services.session as ses
-from app.config import MAX_OTP_ATTEMPTS, PROFILE_PIC_DIR
+from app.config import GOOGLE_CLIENT_ID, MAX_OTP_ATTEMPTS, PROFILE_PIC_DIR
 from app.models.database import SessionDep
 from app.models.tables import Users
 from app.schemas.email import EmailSchema
@@ -215,9 +215,6 @@ async def getPfp(
     return FileResponse(path, media_type=mediaType)
 
 
-GOOGLE_CLIENT_ID = (
-    "1077248184183-qcmn54cfd8isboheutlprnf21h4ovjdm.apps.googleusercontent.com"
-)
 
 
 class GoogleAuthRequest(BaseModel):

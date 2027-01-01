@@ -1,21 +1,48 @@
-
 services:
-    db:
-        image: postgres:16-alpine
-        container_name: hamro_postgres
-        environment:
-            POSTGRES_USER: roshan
-            POSTGRES_PASSWORD: password
-            POSTGRES_DB: hamrobid_db
-        ports:
-            - "5432:5432"
-        # volumes:
-        #   - pgdata:/var/lib/postgresql/data
+  postgres:
+    image: postgres:16-alpine
+    container_name: hamro_postgres
+    environment:
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_DATABASE}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U ${DB_USERNAME} -d ${DB_DATABASE}"]
+      interval: 5s 
+      timeout: 3s 
+      retries: 10
 
-    cache:
-        image: redis:7-alpine
-        container_name: hamro_redis
-        ports:
-            - "6379:6379"
-# volumes:
-#   pgdata:
+  redis:
+    image: redis:7-alpine
+    container_name: hamro_redis
+    ports:
+      - "6379:6379"
+
+  backend:
+    build: .
+    environment:
+      DB_URL: postgresql+asyncpg://${DB_USERNAME}:${DB_PASSWORD}@postgres:5432/${DB_DATABASE}
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ALGORITHM: ${JWT_ALGORITHM}
+      MAIL_USERNAME: ${MAIL_USERNAME}
+      MAIL_PASSWORD: ${MAIL_PASSWORD}
+      MAIL_EMAIL: ${MAIL_EMAIL}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+    ports:
+      - "8000:8000"
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+volumes:
+  pgdata:
+  uploads:

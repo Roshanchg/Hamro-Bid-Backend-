@@ -1,0 +1,7 @@
+pvenv/
+__pycache__/
+*.pyc
+.git/
+.env
+uploads/
+*.db
